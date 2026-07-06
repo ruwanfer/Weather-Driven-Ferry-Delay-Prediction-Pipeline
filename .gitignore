@@ -1,0 +1,8 @@
+venv/
+__pycache__/
+*.pkl
+.env
+data/
+*.pyc
+ml/model.pkl
+ml/feature_importance.json
