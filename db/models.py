@@ -1,11 +1,20 @@
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
 from sqlalchemy import (
     create_engine, Column, Integer, BigInteger,
     Float, String, Boolean, DateTime, UniqueConstraint
 )
 from sqlalchemy.orm import declarative_base
 
-# Direct connection - no .env needed
-DB_URL = "postgresql://postgres:postgres@localhost:5432/ferry_delay"
+# Database connection
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
+DB_URL = os.getenv("DATABASE_URL")
+
+if not DB_URL:
+    raise ValueError("DATABASE_URL is not configured.")
 
 engine = create_engine(DB_URL)
 Base = declarative_base()
