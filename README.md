@@ -1,6 +1,6 @@
 # Weather-Driven Ferry Delay Prediction Pipeline
 
-![Python](https://img.shields.io/badge/Python-Data%20Engineering-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12.1-3776AB?logo=python&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-Machine%20Learning-F7931E?logo=scikitlearn&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?logo=streamlit&logoColor=white)
@@ -95,7 +95,8 @@ The thesis evaluation dataset contained 15,345 records. These figures are datase
 | --- | --- |
 | Data ingestion | Python, requests, external APIs |
 | Data processing | Pandas, NumPy |
-| Data storage | PostgreSQL, SQLAlchemy |
+| Data storage | PostgreSQL, SQLAlchemy, psycopg2-binary |
+| Configuration | python-dotenv, environment variables |
 | Orchestration | APScheduler |
 | Model training | scikit-learn, joblib |
 | Visualization | Streamlit, Plotly |
@@ -105,32 +106,34 @@ The thesis evaluation dataset contained 15,345 records. These figures are datase
 ```text
 Weather-Driven-Ferry-Delay-Prediction-Pipeline/
 ├── dashboard/
-│   └── dashboard (1).py
+│   └── dashboard.py
 ├── db/
 │   └── models.py
 ├── ingestion/
 │   ├── digitraffic_ingestion.py
 │   └── fmi_ingestion.py
 ├── ml/
-│   └── train_model (1).py
+│   └── train_model.py
 ├── .env.example
 ├── .gitignore
 ├── check_ferries.py
 ├── debug_viking.py
+├── evaluate_model.py
 ├── generate_historical.py
 ├── load_historical.py
 ├── requirements.txt
 ├── scheduler.py
+├── show_results.py
 └── README.md
 ```
 
-The two filenames containing `(1)` reflect the current repository snapshot. The setup below explains how to normalize these names locally. The model and metadata files are created during training.
+The model and metadata files are created during training. Local credentials and generated model artifacts should not be committed to the repository.
 
 ## Getting started
 
 ### 1. Prerequisites
 
-- Python 3 and Git
+- Python 3.12.1 (tested on Windows) and Git
 - PostgreSQL running locally
 - Internet connectivity for the public data APIs
 
@@ -158,30 +161,44 @@ Install dependencies:
 
 ```bash
 python -m pip install -r requirements.txt
+python -m pip check
 ```
 
-### 2. Normalize the script filenames
+Dependencies are pinned to the development environment. The installed environment passed `pip check` with Python 3.12.1 on Windows; other operating systems and Python versions have not been independently tested.
 
-If the repository still contains the duplicate-download filenames, rename them before using the scheduler and the following commands. In particular, the scheduler imports `ml.train_model`, which requires the standard module filename.
+### 2. Configure PostgreSQL
+
+Create a dedicated development database named `ferry_delay` using PostgreSQL or pgAdmin. Copy the configuration template into a local file at the project root.
+
+On Windows (PowerShell):
+
+```powershell
+Copy-Item .env.example .env
+```
+
+On Linux/macOS:
 
 ```bash
-git mv "ml/train_model (1).py" ml/train_model.py
-git mv "dashboard/dashboard (1).py" dashboard/dashboard.py
+cp .env.example .env
 ```
 
-Skip this step if the filenames have already been corrected.
+If you already have a working `.env` file, do not overwrite it. Edit your local `.env` file to match your own PostgreSQL configuration:
 
-### 3. Configure PostgreSQL
+```dotenv
+DATABASE_URL=postgresql://YOUR_USERNAME:YOUR_PASSWORD@localhost:5432/ferry_delay
+```
 
-Create a dedicated development database named `ferry_delay` using PostgreSQL or pgAdmin. Configure the connection in `db/models.py` to match your local database, then initialize the tables:
+Substitute your actual local database username and password. URL-encode special characters in credentials if necessary. The database module loads this configuration using python-dotenv. **Never commit your real `.env` file or credentials.** Use a strong password and a dedicated local database user where possible.
+
+Initialize the required tables:
 
 ```bash
 python db/models.py
 ```
 
-**Configuration note:** The current database module uses a hard-coded local connection string rather than reading the supplied `.env.example`. For a secure setup, migrate the connection string to an environment variable or an untracked local configuration. Never commit real passwords or API credentials.
+The expected output indicates that the tables are ready. Initialization creates missing tables without intentionally deleting existing records.
 
-### 4. Populate the database
+### 3. Populate the database
 
 Start the recurring ingestion jobs:
 
@@ -199,7 +216,7 @@ The current historical loader's trailing summary query references a delay column
 
 The repository also includes `generate_historical.py` for simulated historical data. Keep simulated data in a separate test database and do not treat it as verified operational history. Inspect the script before use.
 
-### 5. Train the prediction model
+### 4. Train the prediction model
 
 After populating `delay_records` with sufficient usable records, run:
 
@@ -209,7 +226,7 @@ python ml/train_model.py
 
 This creates the serialized prediction pipeline and its evaluation metadata in `ml/`. Train your own model or load only trusted local model files.
 
-### 6. Launch the dashboard
+### 5. Launch the dashboard
 
 In a separate terminal, with the same environment activated:
 
@@ -225,6 +242,10 @@ Open the local URL displayed by Streamlit. The dashboard supports:
 - Feature importance and model comparison
 - Summary statistics and stored model metrics
 
+### 6. Model evaluation and reporting
+
+The repository includes `evaluate_model.py` and `show_results.py` as additional evaluation and results-reporting scripts. Review the scripts before running them to confirm their inputs, database requirements and expected outputs. Results from a new run may differ from the published thesis metrics.
+
 ## Limitations and future work
 
 This repository is a bachelor's thesis research prototype rather than a production maritime forecasting service.
@@ -233,7 +254,7 @@ This repository is a bachelor's thesis research prototype rather than a producti
 - Time-aligned weather observations may not have been available at the intended prediction time. Pre-departure forecasts and strict prediction-time validation are needed.
 - Factors such as passenger boarding, port congestion and vessel-specific operational conditions are not fully represented.
 - Feature importance indicates predictive association, not causation.
-- Additional routes, longer observation periods, automated tests, data-quality monitoring, secure configuration management and more robust model deployment practices would strengthen the pipeline.
+- Additional routes, longer observation periods, automated tests, improved data-quality monitoring, credential lifecycle management and more robust model deployment practices would strengthen the pipeline.
 
 ## Author
 
